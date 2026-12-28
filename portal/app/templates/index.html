@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="refresh" content="15">
+  <title>DeployBoard</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 32px; }
+    h1 { margin: 0 0 4px; font-size: 26px; }
+    .sub { color: #94a3b8; margin-bottom: 28px; font-size: 14px; }
+    h2 { font-size: 18px; margin: 28px 0 10px; }
+    table { width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 8px; overflow: hidden; }
+    th, td { text-align: left; padding: 10px 14px; font-size: 14px; }
+    th { background: #334155; color: #cbd5e1; font-weight: 600; }
+    tr + tr td { border-top: 1px solid #334155; }
+    code { background: #0f172a; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
+    .ok { color: #4ade80; font-weight: 600; }
+    .bad { color: #f87171; font-weight: 600; }
+    .empty { color: #94a3b8; padding: 16px; background: #1e293b; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <h1>DeployBoard</h1>
+  <div class="sub">What is running in each environment &middot; refreshes every 15 seconds</div>
+
+  {% for env in environments %}
+    <h2>{{ env.name }}</h2>
+    {% if env.services %}
+    <table>
+      <tr><th>Service</th><th>Version</th><th>Ready</th><th>Status</th><th>Last change</th></tr>
+      {% for s in env.services %}
+      <tr>
+        <td>{{ s.name }}</td>
+        <td><code>{{ s.version }}</code></td>
+        <td>{{ s.ready }}/{{ s.desired }}</td>
+        <td class="{{ 'ok' if s.healthy else 'bad' }}">{{ 'Healthy' if s.healthy else 'Degraded' }}</td>
+        <td>{{ s.last_change }} ago</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}
+    <div class="empty">No deployments in this environment.</div>
+    {% endif %}
+  {% else %}
+    <div class="empty">No managed environments. Label a namespace with <code>deployboard.io/managed=true</code>.</div>
+  {% endfor %}
+</body>
+</html>
