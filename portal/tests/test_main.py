@@ -1,3 +1,5 @@
+from urllib.parse import unquote
+
 from fastapi.testclient import TestClient
 
 from app import main
@@ -35,3 +37,23 @@ def test_index_shows_services(monkeypatch):
         assert "statuspulse-web" in page
         assert "abc1234" in page
         assert "Healthy" in page
+
+
+def test_deploy_redirects_with_message(monkeypatch):
+    monkeypatch.setattr(main, "is_managed", lambda namespace: True)
+    monkeypatch.setattr(main, "trigger", lambda *args: "Deploy queued")
+    with make_client(monkeypatch) as client:
+        response = client.post(
+            "/services/statuspulse/statuspulse-web/deploy",
+            data={"tag": "bdda094"},
+            follow_redirects=False,
+        )
+        assert response.status_code == 303
+        assert "Deploy queued" in unquote(response.headers["location"])
+
+
+def test_unmanaged_namespace_is_refused(monkeypatch):
+    monkeypatch.setattr(main, "is_managed", lambda namespace: False)
+    with make_client(monkeypatch) as client:
+        response = client.post("/services/kube-system/coredns/rollback")
+        assert response.status_code == 404

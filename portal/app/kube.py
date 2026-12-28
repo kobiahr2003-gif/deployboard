@@ -75,3 +75,39 @@ def list_environments() -> list[dict]:
         environments.append({"name": name, "services": services})
     environments.sort(key=lambda environment: environment["name"])
     return environments
+
+
+def is_managed(namespace: str) -> bool:
+    """Only namespaces with the DeployBoard label may be deployed to."""
+    labels = client.CoreV1Api().read_namespace(namespace).metadata.labels or {}
+    key, value = MANAGED_LABEL.split("=")
+    return labels.get(key) == value
+
+
+def history(namespace: str, deployment: str) -> list[dict]:
+    """Every revision of a deployment, newest first, from its ReplicaSets."""
+    apps = client.AppsV1Api()
+    current = apps.read_namespaced_deployment(deployment, namespace)
+    selector = ",".join(
+        f"{key}={value}" for key, value in current.spec.selector.match_labels.items()
+    )
+    revisions = []
+    for replica_set in apps.list_namespaced_replica_set(
+        namespace, label_selector=selector
+    ).items:
+        owners = replica_set.metadata.owner_references or []
+        if not any(owner.name == deployment for owner in owners):
+            continue
+        annotations = replica_set.metadata.annotations or {}
+        containers = replica_set.spec.template.spec.containers
+        revisions.append(
+            {
+                "revision": int(annotations.get("deployment.kubernetes.io/revision", 0)),
+                "version": ", ".join(image_tag(c.image) for c in containers),
+                "cause": annotations.get("kubernetes.io/change-cause", "-"),
+                "age": age(replica_set.metadata.creation_timestamp),
+                "active": (replica_set.spec.replicas or 0) > 0,
+            }
+        )
+    revisions.sort(key=lambda revision: revision["revision"], reverse=True)
+    return revisions

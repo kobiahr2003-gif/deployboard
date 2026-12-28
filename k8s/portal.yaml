@@ -20,7 +20,7 @@ rules:
     resources: ["namespaces"]
     verbs: ["get", "list"]
   - apiGroups: ["apps"]
-    resources: ["deployments"]
+    resources: ["deployments", "replicasets"]
     verbs: ["get", "list"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -54,10 +54,23 @@ spec:
       serviceAccountName: portal
       containers:
         - name: portal
-          image: deployboard-portal:0.1.1
+          image: deployboard-portal:0.2.0
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
+          env:
+            - name: JENKINS_URL
+              value: http://host.minikube.internal:8090
+            - name: JENKINS_USER
+              valueFrom:
+                secretKeyRef:
+                  name: deployboard-jenkins
+                  key: user
+            - name: JENKINS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: deployboard-jenkins
+                  key: token
           readinessProbe:
             httpGet:
               path: /health

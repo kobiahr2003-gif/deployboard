@@ -1,13 +1,15 @@
-"""DeployBoard portal: what is running in each environment."""
+"""DeployBoard portal: what is running in each environment, deploy and roll back."""
 
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import quote
 
-from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
-from app.kube import list_environments, load_config
+from app.jenkins import DeployError, trigger
+from app.kube import history, is_managed, list_environments, load_config
 
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
@@ -35,4 +37,35 @@ def environments() -> list[dict]:
 def index(request: Request):
     return templates.TemplateResponse(
         request, "index.html", {"environments": list_environments()}
+    )
+
+
+@app.get("/services/{namespace}/{deployment}", response_class=HTMLResponse)
+def service(request: Request, namespace: str, deployment: str, message: str = ""):
+    if not is_managed(namespace):
+        raise HTTPException(status_code=404, detail="Not a managed environment")
+    return templates.TemplateResponse(
+        request,
+        "service.html",
+        {
+            "namespace": namespace,
+            "deployment": deployment,
+            "revisions": history(namespace, deployment),
+            "message": message,
+        },
+    )
+
+
+@app.post("/services/{namespace}/{deployment}/{action}")
+def act(namespace: str, deployment: str, action: str, tag: str = Form("")):
+    if action not in ("deploy", "rollback"):
+        raise HTTPException(status_code=404, detail="Unknown action")
+    if not is_managed(namespace):
+        raise HTTPException(status_code=404, detail="Not a managed environment")
+    try:
+        message = trigger(action, namespace, deployment, tag.strip())
+    except DeployError as error:
+        message = f"Error: {error}"
+    return RedirectResponse(
+        f"/services/{namespace}/{deployment}?message={quote(message)}", status_code=303
     )
