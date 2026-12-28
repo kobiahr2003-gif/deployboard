@@ -7,7 +7,7 @@ The application it deploys is [StatusPulse](https://github.com/kobiahr2003-gif/s
 ## Roadmap
 
 - [x] **Stage 1** - Ansible installs and configures Jenkins; first CI pipeline builds StatusPulse
-- [ ] **Stage 2** - Portal (FastAPI) that shows what runs in each Kubernetes namespace
+- [x] **Stage 2** - Portal (FastAPI) that shows what runs in each Kubernetes namespace
 - [ ] **Stage 3** - Deploy button, deploy history and rollback
 - [ ] **Stage 4** - Preview environment per branch, with Ingress and automatic cleanup
 - [ ] **Stage 5** - RBAC, NetworkPolicy, HPA and the `opsctl` CLI
@@ -23,3 +23,19 @@ and waits until Jenkins answers. Running it a second time reports `changed=0` (i
 
 `pipelines/statuspulse-ci.Jenkinsfile` checks out StatusPulse, lints it with ruff and
 builds both Docker images tagged with the short commit SHA.
+
+## Stage 2 - The portal
+
+A FastAPI app (`portal/`) that lists every namespace labeled
+`deployboard.io/managed=true`, with each deployment's version (image tag),
+ready replicas, health and last rollout time. Also available as JSON at
+`/api/environments`.
+
+- Runs locally against `~/.kube/config`, or in the cluster with a ServiceAccount
+- RBAC: a read-only ClusterRole (`get`/`list` on namespaces and deployments only)
+- Runs as a non-root user, with `/health` readiness and liveness probes
+- `pipelines/portal-ci.Jenkinsfile` (Pipeline script from SCM): ruff, pytest, docker build
+
+    docker build -t deployboard-portal:0.1.0 portal
+    minikube image load deployboard-portal:0.1.0
+    kubectl apply -f k8s/portal.yaml
