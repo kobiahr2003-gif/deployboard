@@ -8,7 +8,7 @@ The application it deploys is [StatusPulse](https://github.com/kobiahr2003-gif/s
 
 - [x] **Stage 1** - Ansible installs and configures Jenkins; first CI pipeline builds StatusPulse
 - [x] **Stage 2** - Portal (FastAPI) that shows what runs in each Kubernetes namespace
-- [ ] **Stage 3** - Deploy button, deploy history and rollback
+- [x] **Stage 3** - Deploy button, deploy history and rollback
 - [ ] **Stage 4** - Preview environment per branch, with Ingress and automatic cleanup
 - [ ] **Stage 5** - RBAC, NetworkPolicy, HPA and the `opsctl` CLI
 - [ ] **Stage 6** - AWS with Terraform modules: VPC, Jenkins on EC2, RDS, remote state in S3
@@ -39,3 +39,17 @@ ready replicas, health and last rollout time. Also available as JSON at
     docker build -t deployboard-portal:0.1.0 portal
     minikube image load deployboard-portal:0.1.0
     kubectl apply -f k8s/portal.yaml
+
+## Stage 3 - Deploy, history and rollback
+
+Each service has a page with its revision history (read from its ReplicaSets) and
+Deploy / Roll back buttons. The portal never changes the cluster itself: it queues
+the parameterized Jenkins job `deploy` (`pipelines/deploy.Jenkinsfile`) through the
+Jenkins API, so every change goes through one path and is recorded as a build.
+
+- Jenkins deploys as the `jenkins-deployer` ServiceAccount (`k8s/deployer.yaml`):
+  a ClusterRole bound with RoleBindings only in `statuspulse` and `deployboard`
+- `scripts/jenkins-kubeconfig.sh` builds the jenkins user's kubeconfig from that token
+- Inputs are validated twice (portal and Jenkinsfile) against injection
+- `kubernetes.io/change-cause` records who deployed what, shown in the history
+- Known trade-off: `kubectl set image` drifts from Helm; the next step would be GitOps
