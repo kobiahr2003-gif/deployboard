@@ -9,7 +9,7 @@ The application it deploys is [StatusPulse](https://github.com/kobiahr2003-gif/s
 - [x] **Stage 1** - Ansible installs and configures Jenkins; first CI pipeline builds StatusPulse
 - [x] **Stage 2** - Portal (FastAPI) that shows what runs in each Kubernetes namespace
 - [x] **Stage 3** - Deploy button, deploy history and rollback
-- [ ] **Stage 4** - Preview environment per branch, with Ingress and automatic cleanup
+- [x] **Stage 4** - Preview environment per branch, with Ingress and automatic cleanup
 - [ ] **Stage 5** - RBAC, NetworkPolicy, HPA and the `opsctl` CLI
 - [ ] **Stage 6** - AWS with Terraform modules: VPC, Jenkins on EC2, RDS, remote state in S3
 
@@ -53,3 +53,9 @@ Jenkins API, so every change goes through one path and is recorded as a build.
 - Inputs are validated twice (portal and Jenkinsfile) against injection
 - `kubernetes.io/change-cause` records who deployed what, shown in the history
 - Known trade-off: `kubectl set image` drifts from Helm; the next step would be GitOps
+
+### Stage 4 – Preview environments
+- One click in the portal creates a full StatusPulse copy for any branch: `preview-<branch>` namespace, Helm install, Ingress on `<branch>.<minikube-ip>.nip.io`.
+- Jenkins job `preview` builds the branch images, creates the namespace and grants itself `admin` only inside it (RBAC `bind` limited to the `admin` ClusterRole).
+- Every preview has a TTL (`deployboard.io/expires-at`). A `preview-janitor` CronJob deletes expired previews every 10 minutes.
+- Safety: the janitor and the delete stage only touch namespaces labeled `deployboard.io/preview=true`.
