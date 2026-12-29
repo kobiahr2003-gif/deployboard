@@ -26,9 +26,10 @@ def test_health(monkeypatch):
         assert client.get("/health").json() == {"status": "ok"}
 
 
-def test_api_environments(monkeypatch):
+def test_api_environments_needs_token(monkeypatch):
+    monkeypatch.setenv("TOKENS_FILE", "/nonexistent")
     with make_client(monkeypatch) as client:
-        assert client.get("/api/environments").json() == FAKE
+        assert client.get("/api/environments").status_code == 401
 
 
 def test_index_shows_services(monkeypatch):

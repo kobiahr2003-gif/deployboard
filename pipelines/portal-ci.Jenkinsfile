@@ -20,6 +20,20 @@ pipeline {
             }
         }
 
+        stage('opsctl tests') {
+            steps {
+                dir('cli') {
+                    sh '''
+                        python3 -m venv .venv
+                        . .venv/bin/activate
+                        pip install --quiet -e . -r requirements-dev.txt
+                        ruff check .
+                        python -m pytest -q tests
+                    '''
+                }
+            }
+        }
+
         stage('Build image') {
             steps {
                 script {

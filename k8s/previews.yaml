@@ -81,7 +81,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: janitor
-              image: deployboard-portal:0.3.0
+              image: deployboard-portal:0.4.0
               imagePullPolicy: IfNotPresent
               command: ["python", "-m", "app.janitor"]
               resources:
