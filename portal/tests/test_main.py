@@ -57,3 +57,30 @@ def test_unmanaged_namespace_is_refused(monkeypatch):
     with make_client(monkeypatch) as client:
         response = client.post("/services/kube-system/coredns/rollback")
         assert response.status_code == 404
+
+
+def test_index_shows_preview(monkeypatch):
+    preview_env = [
+        {
+            "name": "preview-feature-x",
+            "services": [],
+            "preview": {"branch": "feature/x", "url": "http://feature-x.test", "expires_in": "5h"},
+        }
+    ]
+    monkeypatch.setattr(main, "load_config", lambda: None)
+    monkeypatch.setattr(main, "list_environments", lambda: preview_env)
+    with TestClient(main.app) as client:
+        page = client.get("/").text
+        assert "feature/x" in page
+        assert "http://feature-x.test" in page
+        assert "expires in 5h" in page
+
+
+def test_create_preview_redirects(monkeypatch):
+    monkeypatch.setattr(main, "preview", lambda action, branch: f"Preview {action} queued")
+    with make_client(monkeypatch) as client:
+        response = client.post(
+            "/previews/create", data={"branch": "feature/x"}, follow_redirects=False
+        )
+        assert response.status_code == 303
+        assert "Preview create queued" in unquote(response.headers["location"])

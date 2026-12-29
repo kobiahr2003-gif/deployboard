@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from kubernetes import client, config
 
 MANAGED_LABEL = "deployboard.io/managed=true"
+PREVIEW_LABEL = "deployboard.io/preview"
 
 
 def load_config() -> None:
@@ -49,6 +50,32 @@ def last_change(deployment):
     return deployment.metadata.creation_timestamp
 
 
+def expires_in(expires_at: str | None, now=None) -> str:
+    """'1767225600' (Unix time) -> '5h' left, or 'expired'."""
+    if not expires_at or not expires_at.isdigit():
+        return "-"
+    now = now or datetime.now(UTC)
+    seconds = int(expires_at) - int(now.timestamp())
+    if seconds <= 0:
+        return "expired"
+    if seconds < 3600:
+        return f"{seconds // 60}m"
+    return f"{seconds // 3600}h"
+
+
+def preview_info(namespace) -> dict | None:
+    """Branch, URL and time left, for preview namespaces only."""
+    labels = namespace.metadata.labels or {}
+    if labels.get(PREVIEW_LABEL) != "true":
+        return None
+    annotations = namespace.metadata.annotations or {}
+    return {
+        "branch": annotations.get("deployboard.io/branch", "?"),
+        "url": annotations.get("deployboard.io/url", ""),
+        "expires_in": expires_in(annotations.get("deployboard.io/expires-at")),
+    }
+
+
 def list_environments() -> list[dict]:
     """Every managed namespace, with its deployments, versions and health."""
     core = client.CoreV1Api()
@@ -72,7 +99,9 @@ def list_environments() -> list[dict]:
                 }
             )
         services.sort(key=lambda service: service["name"])
-        environments.append({"name": name, "services": services})
+        environments.append(
+            {"name": name, "services": services, "preview": preview_info(namespace)}
+        )
     environments.sort(key=lambda environment: environment["name"])
     return environments
 

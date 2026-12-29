@@ -7,8 +7,8 @@
   <style>
     body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 32px; }
     h1 { margin: 0 0 4px; font-size: 26px; }
-    .sub { color: #94a3b8; margin-bottom: 28px; font-size: 14px; }
-    h2 { font-size: 18px; margin: 28px 0 10px; }
+    .sub { color: #94a3b8; margin-bottom: 20px; font-size: 14px; }
+    h2 { font-size: 18px; margin: 28px 0 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     table { width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 8px; overflow: hidden; }
     th, td { text-align: left; padding: 10px 14px; font-size: 14px; }
     th { background: #334155; color: #cbd5e1; font-weight: 600; }
@@ -18,14 +18,41 @@
     .bad { color: #f87171; font-weight: 600; }
     a { color: #93c5fd; }
     .empty { color: #94a3b8; padding: 16px; background: #1e293b; border-radius: 8px; }
+    .msg { background: #1e3a5f; border-left: 4px solid #60a5fa; padding: 10px 14px; margin-bottom: 20px; border-radius: 6px; }
+    .new { background: #1e293b; padding: 14px; border-radius: 8px; display: inline-flex; gap: 8px; align-items: center; }
+    input { background: #0f172a; color: #e2e8f0; border: 1px solid #475569; border-radius: 6px; padding: 8px 10px; width: 260px; font-family: monospace; }
+    button { border: 0; border-radius: 6px; padding: 8px 14px; font-weight: 600; cursor: pointer; }
+    .create { background: #22c55e; color: #052e16; }
+    .delete { background: #7f1d1d; color: #fecaca; padding: 4px 10px; font-size: 12px; }
+    .badge { background: #312e81; color: #c7d2fe; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; }
+    .meta { color: #94a3b8; font-size: 13px; font-weight: 400; }
+    h2 form { display: inline; }
   </style>
 </head>
 <body>
   <h1>DeployBoard</h1>
   <div class="sub">What is running in each environment &middot; refreshes every 15 seconds</div>
 
+  {% if message %}<div class="msg">{{ message }}</div>{% endif %}
+
+  <form class="new" method="post" action="/previews/create">
+    <input name="branch" placeholder="branch name, e.g. feature/login" required>
+    <button class="create" type="submit">New preview environment</button>
+  </form>
+
   {% for env in environments %}
-    <h2>{{ env.name }}</h2>
+    <h2>
+      {{ env.name }}
+      {% if env.preview %}
+        <span class="badge">preview</span>
+        <span class="meta">branch <code>{{ env.preview.branch }}</code> &middot; expires in {{ env.preview.expires_in }}</span>
+        {% if env.preview.url %}<a class="meta" href="{{ env.preview.url }}" target="_blank">{{ env.preview.url }}</a>{% endif %}
+        <form method="post" action="/previews/delete">
+          <input type="hidden" name="branch" value="{{ env.preview.branch }}">
+          <button class="delete" type="submit">Delete</button>
+        </form>
+      {% endif %}
+    </h2>
     {% if env.services %}
     <table>
       <tr><th>Service</th><th>Version</th><th>Ready</th><th>Status</th><th>Last change</th></tr>
@@ -40,7 +67,7 @@
       {% endfor %}
     </table>
     {% else %}
-    <div class="empty">No deployments in this environment.</div>
+    <div class="empty">No deployments in this environment yet.</div>
     {% endif %}
   {% else %}
     <div class="empty">No managed environments. Label a namespace with <code>deployboard.io/managed=true</code>.</div>

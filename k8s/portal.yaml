@@ -54,7 +54,7 @@ spec:
       serviceAccountName: portal
       containers:
         - name: portal
-          image: deployboard-portal:0.2.0
+          image: deployboard-portal:0.3.0
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000

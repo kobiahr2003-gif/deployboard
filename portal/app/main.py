@@ -8,7 +8,7 @@ from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
-from app.jenkins import DeployError, trigger
+from app.jenkins import DeployError, preview, trigger
 from app.kube import history, is_managed, list_environments, load_config
 
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
@@ -34,10 +34,21 @@ def environments() -> list[dict]:
 
 
 @app.get("/", response_class=HTMLResponse)
-def index(request: Request):
+def index(request: Request, message: str = ""):
     return templates.TemplateResponse(
-        request, "index.html", {"environments": list_environments()}
+        request, "index.html", {"environments": list_environments(), "message": message}
     )
+
+
+@app.post("/previews/{action}")
+def previews(action: str, branch: str = Form("")):
+    if action not in ("create", "delete"):
+        raise HTTPException(status_code=404, detail="Unknown action")
+    try:
+        message = preview(action, branch.strip())
+    except DeployError as error:
+        message = f"Error: {error}"
+    return RedirectResponse(f"/?message={quote(message)}", status_code=303)
 
 
 @app.get("/services/{namespace}/{deployment}", response_class=HTMLResponse)
