@@ -107,6 +107,7 @@ pipeline {
                         --set images.checker.tag="$IMAGE_TAG" \
                         --set images.web.tag="$IMAGE_TAG" \
                         --set web.replicas=1 \
+                        --set hpa.enabled=false \
                         --wait --timeout 5m
                 '''
             }
