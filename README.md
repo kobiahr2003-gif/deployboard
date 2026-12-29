@@ -10,7 +10,7 @@ The application it deploys is [StatusPulse](https://github.com/kobiahr2003-gif/s
 - [x] **Stage 2** - Portal (FastAPI) that shows what runs in each Kubernetes namespace
 - [x] **Stage 3** - Deploy button, deploy history and rollback
 - [x] **Stage 4** - Preview environment per branch, with Ingress and automatic cleanup
-- [ ] **Stage 5** - RBAC, NetworkPolicy, HPA and the `opsctl` CLI
+- [x] **Stage 5** - RBAC, NetworkPolicy, HPA and the `opsctl` CLI
 - [ ] **Stage 6** - AWS with Terraform modules: VPC, Jenkins on EC2, RDS, remote state in S3
 
 ## Stage 1 - Jenkins with Ansible
@@ -59,3 +59,8 @@ Jenkins API, so every change goes through one path and is recorded as a build.
 - Jenkins job `preview` builds the branch images, creates the namespace and grants itself `admin` only inside it (RBAC `bind` limited to the `admin` ClusterRole).
 - Every preview has a TTL (`deployboard.io/expires-at`). A `preview-janitor` CronJob deletes expired previews every 10 minutes.
 - Safety: the janitor and the delete stage only touch namespaces labeled `deployboard.io/preview=true`.
+
+### Stage 5a – Guardrails, NetworkPolicy and HPA
+- A **ValidatingAdmissionPolicy** limits the DeployBoard robots in the API server: they may only manage `preview-*` namespaces, only delete namespaces labeled as previews, and only create RoleBindings inside previews. RBAC alone cannot express this.
+- StatusPulse chart: **NetworkPolicies** (default deny; only web and checker reach MongoDB; only the Ingress controller reaches web; only Prometheus reads metrics) and an **HPA** on web (2–5 replicas, 60% CPU).
+- The chart change was tested in a **preview environment** before it went to the main environment.
