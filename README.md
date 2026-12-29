@@ -77,3 +77,12 @@ Jenkins API, so every change goes through one path and is recorded as a build.
       opsctl preview create feature/login
 
 - Known limit: the HTML pages have no login yet; in a company they would sit behind SSO (for example oauth2-proxy).
+
+### Stage 6 – AWS with Terraform modules
+- `infra/bootstrap`: S3 bucket for Terraform state (versioning, encryption, public access blocked). Local state, created once.
+- `infra/modules/network`: VPC, public subnet, Internet Gateway, route table.
+- `infra/modules/jenkins`: Ubuntu EC2 (IMDSv2 only, encrypted disk) and a Security Group that allows SSH only from one /32 IP.
+- `infra/envs/dev`: wires the modules together, keeps its state in S3 with native S3 locking (`use_lockfile`), and writes the Ansible inventory.
+- Terraform creates the server; the **same Ansible playbook** from stage 1 installs Jenkins on it (`jenkins_docker=false`).
+- The Jenkins UI is never exposed: it is reached through an SSH tunnel.
+- Destroy order: `envs/dev` first, then `bootstrap` (otherwise the state is lost with the bucket).
