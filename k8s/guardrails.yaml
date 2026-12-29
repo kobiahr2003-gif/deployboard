@@ -1,0 +1,49 @@
+# Stage 5: RBAC cannot filter by name or label, so the DeployBoard robots
+# (Jenkins and the janitor) could delete ANY namespace, or give themselves
+# admin in kube-system. This policy closes that gap in the API server:
+#   - they may create, change or delete only namespaces named preview-*
+#   - they may delete only namespaces labeled deployboard.io/preview=true
+#   - they may create RoleBindings only inside preview-* namespaces
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: deployboard-guardrails
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE", "DELETE"]
+        resources: ["namespaces"]
+      - apiGroups: ["rbac.authorization.k8s.io"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE", "DELETE"]
+        resources: ["rolebindings"]
+  matchConditions:
+    - name: deployboard-robots-only
+      expression: >-
+        request.userInfo.username in [
+          'system:serviceaccount:deployboard:jenkins-deployer',
+          'system:serviceaccount:deployboard:preview-janitor'
+        ]
+  validations:
+    - expression: >-
+        request.resource.resource != 'namespaces' || request.name.startsWith('preview-')
+      message: "DeployBoard may only manage namespaces named preview-*"
+    - expression: >-
+        request.resource.resource != 'namespaces' || request.operation != 'DELETE' ||
+        ('deployboard.io/preview' in oldObject.metadata.labels &&
+         oldObject.metadata.labels['deployboard.io/preview'] == 'true')
+      message: "DeployBoard may only delete namespaces labeled deployboard.io/preview=true"
+    - expression: >-
+        request.resource.resource != 'rolebindings' || request.namespace.startsWith('preview-')
+      message: "DeployBoard may only create RoleBindings inside preview-* namespaces"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: deployboard-guardrails
+spec:
+  policyName: deployboard-guardrails
+  validationActions: ["Deny"]
