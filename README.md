@@ -64,3 +64,16 @@ Jenkins API, so every change goes through one path and is recorded as a build.
 - A **ValidatingAdmissionPolicy** limits the DeployBoard robots in the API server: they may only manage `preview-*` namespaces, only delete namespaces labeled as previews, and only create RoleBindings inside previews. RBAC alone cannot express this.
 - StatusPulse chart: **NetworkPolicies** (default deny; only web and checker reach MongoDB; only the Ingress controller reaches web; only Prometheus reads metrics) and an **HPA** on web (2–5 replicas, 60% CPU).
 - The chart change was tested in a **preview environment** before it went to the main environment.
+
+### Stage 5b – opsctl and an API with roles
+- JSON API under `/api` (whoami, environments, history, deploy, rollback, previews) protected by Bearer tokens with two roles: `viewer` (read) and `deployer` (read and change). 401 without a valid token, 403 without the role.
+- Only SHA-256 hashes of the tokens are stored, in the Secret `deployboard-api-tokens`, mounted as a file. Tokens are compared in constant time.
+- Deploys through the API are recorded in Jenkins with the token owner's name (`REQUESTED_BY`), not a shared account.
+- `opsctl` (`cli/`): a small Python CLI for the API, with its own tests in the CI pipeline.
+
+      opsctl envs
+      opsctl history statuspulse statuspulse-web
+      opsctl deploy statuspulse statuspulse-web <tag>
+      opsctl preview create feature/login
+
+- Known limit: the HTML pages have no login yet; in a company they would sit behind SSO (for example oauth2-proxy).
