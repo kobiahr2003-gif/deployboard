@@ -1,0 +1,2 @@
+# Copy to backend.hcl and put the bucket name from "terraform output" in infra/bootstrap.
+bucket = "deployboard-tfstate-<account id>"

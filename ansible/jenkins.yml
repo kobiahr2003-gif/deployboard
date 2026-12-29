@@ -38,6 +38,7 @@
         name: jenkins
         groups: docker
         append: true
+      when: jenkins_docker | default(true) | bool
       notify: Restart Jenkins
 
     - name: Create the systemd override folder

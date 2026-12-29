@@ -3,3 +3,10 @@ __pycache__/
 *.retry
 *.egg-info/
 build/
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+infra/envs/dev/backend.hcl
+ansible/inventory-aws.ini
